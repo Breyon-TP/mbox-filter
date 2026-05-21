@@ -1,102 +1,105 @@
 # mbox-filter
 
-mbox-filter is a small utility to move .eml files when their Delivered-To header matches a specified domain (or a custom regex). It supports a simple text-based TUI when run without arguments (if `prompt_toolkit` is installed) and a flexible CLI for scripting and automation.
+`mbox-filter` is now a small terminal mail toolkit launched from one main Python file. It provides a full-screen Textual UI with three workflows:
+
+- Convert `.mbox` archives into `.eml` files organized into tag folders
+- Sort `.mbox` messages into other `.mbox` files using tag rules
+- Move `.eml` files whose `Delivered-To` headers match a domain or regex
 
 ## Features
 
-- Scan a folder (optionally recursively) for `.eml` files
-- Inspect `Delivered-To` headers and match against a domain or custom regex
-- Move matching messages to a destination folder
-- Dry-run mode to preview actions
-- Optional TUI with progress bar when `prompt_toolkit` is available
+- One launcher: `python main.py`
+- Session-friendly TUI with separate screens, review steps, and result summaries
+- Gmail-style tag detection from `X-Gmail-Labels`, with fallback support for `Keywords` and `X-Keywords`
+- Default exclusion handling for junk tags such as `Spam` and `Trash`
+- First-rule-wins routing for tag-based `.mbox` sorting
+- Tag-based `.eml` export with safe unique filenames
+- Existing Delivered-To `.eml` mover retained as a third tool
+- Source `.mbox` processing is sequential and intended for very large archives, including multi-GB files
 
 ## Requirements
 
-- Python 3.8+
-- Packages listed in `requirements.txt` (optional for TUI):
+- Python 3.10+
+- Packages in `requirements.txt`
 
 ```powershell
-prompt_toolkit>=3.0
 pyinstaller
+textual>=0.58,<1.0
 ```
-
-If you don't need the TUI, the script works with the Python standard library only.
 
 ## Installation
 
-1. (optional) Create and activate a virtual environment:
-
 ```powershell
-# from project root
-python -m venv .venv; .\.venv\Scripts\Activate.ps1
-```
-
-2. Install dependencies (only needed for the TUI or building an exe):
-
-```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
 ## Usage
 
-There are two ways to run the tool:
-
-- Interactive TUI (no args):
+Run the toolkit:
 
 ```powershell
 python main.py
 ```
 
-The TUI asks for source/destination folders, domain (or optional regex), whether to recurse, and whether to run a dry-run. A progress bar is shown when `prompt_toolkit` is installed.
+The home screen lets you choose between:
 
-- CLI mode (scriptable):
+1. `Convert mbox to .eml`
+2. `Sort mbox by tags`
+3. `Move .eml by Delivered-To`
+
+### Convert mbox to .eml
+
+- Scans a source `.mbox`
+- Shows discovered tags and counts
+- Lets you edit excluded tags
+- Exports messages into tag-named folders under the output directory
+- Uses `untagged` when no remaining tag is available
+
+### Sort mbox by tags
+
+- Starts from the source `.mbox` path
+- Scans the archive and auto-generates one output rule per discovered non-excluded tag
+- Shows a checkbox beside each generated tag, with every tag selected by default
+- Lets you uncheck any generated tag you do not want before the sort runs
+- Lets you move tags up or down to control the final sort order
+- Uses generated output files such as:
+
+```text
+C:\mail\Category Personal.mbox <= Category Personal
+C:\mail\promotions.mbox <= Category Promotions
+```
+
+- Writes each message to at most one output `.mbox`
+- Skips unmatched messages and reports them at the end
+- Prompts for append vs replace when an output `.mbox` already exists
+
+### Move .eml by Delivered-To
+
+- Scans a folder of `.eml` files
+- Matches against a domain or optional regex
+- Supports recursive scanning and dry-run mode
+
+## Tests
+
+Run the unit tests with:
 
 ```powershell
-python main.py -s C:\path\to\emls -o C:\path\to\out -D example.com --dry-run -r
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Options:
-
-- `-s, --source`    : Path to folder containing `.eml` files (required)
-- `-o, --destination`: Folder to move matching `.eml` files into (required)
-- `-D, --domain`    : Domain to match (e.g., `example.com`) (required)
-- `-r, --recursive` : Recurse into subfolders
-- `--dry-run`       : Show what would be moved without changing files
-- `-p, --pattern`   : Optional custom regex (use this instead of the domain matcher)
-- `--progress`      : Show a live progress bar when available
-
-Regex example (case-insensitive local/secondary domain match):
-
-```
-# match user@example.com or user@sub.example.com
-(?i)\b[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)*example\.com\b
-```
-
-Notes on behavior:
-
-- The script checks ALL `Delivered-To` headers and moves a file if any header matches.
-- When `--dry-run` is used the script prints what it would move but does not modify files.
-- Files are moved using `shutil.move`, preserving the filename. If a file with the same name exists in the destination, `shutil.move` will overwrite or raise depending on OS semantics.
-
-## Building a single-file executable
-
-You can create a single-file executable with PyInstaller (the `build/` folder in this repo shows an example build):
+## Building an executable
 
 ```powershell
-pyinstaller --onefile .\main.py
+pyinstaller .\main.spec
 ```
 
-After building, the executable will be in `dist\main.exe` (or similar). The project already includes a `build\` output from a previous run.
+The executable is written to `dist\`.
 
-## Example run
+## Notes
 
-Dry-run scanning a folder recursively for messages to `example.com`:
-
-```powershell
-python main.py -s C:\Users\You\MailArchive -o C:\Users\You\Moved -D example.com -r --dry-run
-```
-
-## Troubleshooting
-
-- If the TUI doesn't start, install `prompt_toolkit` (`pip install prompt_toolkit`) or run with CLI flags.
-- If PyInstaller fails, verify you have a supported Python version and that `pyinstaller` is installed in the active environment.
+- The `.mbox` workflows treat the source archive as read-only.
+- Large `.mbox` files are processed in sequential streaming passes rather than being indexed or loaded entirely into memory.
+- Very large archives can still take a long time because scanning and execution are separate passes, but memory use stays bounded to one message at a time plus small summary state.
+- If the TUI does not start, install the requirements first and confirm that `textual` is available in the active environment.

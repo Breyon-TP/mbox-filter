@@ -1,2 +1,2 @@
-prompt_toolkit>=3.0
 pyinstaller
+textual>=0.58,<1.0

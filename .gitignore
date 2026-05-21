@@ -17,3 +17,5 @@ __pycache__/
 .cache/
 *.db
 *.sqlite3
+*.mbox
+out/*
